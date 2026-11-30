@@ -44,6 +44,33 @@ port-trail:
     # 注意：值以 * 开头时 YAML 会当成别名，整个值要用引号包起来。
     # 灰度：sit 只跑 AnalyzeDedupHandler（statement 链路因 dedup 只支持 prepared 而不再分析）；
     handler-rules: "*|*|sit|AnalyzeDedupHandler;*|*|*|AnalyzeExplainHandler,AnalyzeTableNameHandler,AnalyzeSelectAllHandler"
+  task:
+    # 定时任务线程池：由 SchedulingConfig 创建，DataCleanupScheduler 显式注入使用
+    # 注意：不用 @Scheduled，所以 spring.task.scheduling.* 不生效
+    scheduler:
+      # 允许多个不同类型的清理并行；同一个任务仍然不会和它自己重叠
+      pool-size: 4
+      thread-name-prefix: "port-trail-task-"
+      # 关闭时等待正在执行的批次结束，最多等这么久
+      await-termination-seconds: 60
+    # 原始执行数据的定时清理：主表 + 子表 + entry_point 快照一起删
+    cleanup:
+      # 按入库时间 create_dt 保留最近 24 小时的数据；<= 0 表示关闭所有清理
+      retention-hours: 24
+      # 每批条数，每批一个独立事务
+      batch-size: 1000
+      # 单个类型单次最多处理多少批，超出部分留给下一次调度
+      max-batches: 100
+      # key 是 CleanupTarget#name()；cron 非法启动直接失败；值为 "-" 或不配置表示不调度
+      # 各类型时间互相错开，避免同一时刻一起跑
+      crons:
+        prepared_statement_execution: "0 10 3 * * ?"
+        statement_execution: "0 20 3 * * ?"
+        http_client_execution_request: "0 30 3 * * ?"
+        http_client_execution_response: "0 40 3 * * ?"
+        redis_execution: "0 50 3 * * ?"
+        servlet_execution_request: "0 0 4 * * ?"
+        servlet_execution_response: "0 10 4 * * ?"
 
 mybatis:
   mapper-locations: classpath:/mybatis/mapper/*.xml
