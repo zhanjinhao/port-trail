@@ -52,4 +52,9 @@ public interface EntryPointEntityMapper {
    */
   Long countByEntity(EntryPointEntity entryPointEntity);
 
+  /**
+   * 按快照ID集合物理删除数据
+   */
+  int physicalDeleteBySnapshotIdList(@Param("snapshotIdList") List<Long> snapshotIdList);
+
 }

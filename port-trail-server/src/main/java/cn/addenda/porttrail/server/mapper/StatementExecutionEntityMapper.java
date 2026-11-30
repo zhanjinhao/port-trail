@@ -52,4 +52,14 @@ public interface StatementExecutionEntityMapper {
    */
   Long countByEntity(StatementExecutionEntity statementExecutionEntity);
 
+  /**
+   * 按ID升序查询最小的一批数据，只返回 id、create_dt、entry_point_snapshot_id（清理任务用）
+   */
+  List<StatementExecutionEntity> queryOldest(@Param("limit") int limit);
+
+  /**
+   * 按ID集合物理删除数据
+   */
+  int physicalDeleteByIdList(@Param("idList") List<Long> idList);
+
 }

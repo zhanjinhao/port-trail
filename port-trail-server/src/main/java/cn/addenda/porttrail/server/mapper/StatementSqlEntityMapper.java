@@ -52,4 +52,9 @@ public interface StatementSqlEntityMapper {
    */
   Long countByEntity(StatementSqlEntity statementSqlEntity);
 
+  /**
+   * 按执行ID集合物理删除数据
+   */
+  int physicalDeleteByExecutionIdList(@Param("executionIdList") List<Long> executionIdList);
+
 }

@@ -75,6 +75,15 @@
     </trim>
   </delete>
 
+  <!-- 清理任务用：物理删除，不过滤 delete_flag -->
+  <delete id="physicalDeleteBySnapshotIdList">
+    delete from t_entry_point_entity
+    where entry_point_snapshot_id in
+    <foreach collection="snapshotIdList" open="(" close=")" item="snapshotId" separator=",">
+      #{snapshotId,jdbcType=BIGINT}
+    </foreach>
+  </delete>
+
   <select id="queryByEntity" resultMap="EntryPointEntityMap">
     select
     <include refid="allColumn"/>

@@ -149,6 +149,24 @@
     </trim>
   </delete>
 
+  <!-- 清理任务用：物理删除，不过滤 delete_flag（逻辑删除的行也要回收） -->
+  <delete id="physicalDeleteByIdList">
+    delete from t_prepared_statement_execution_entity
+    where id in
+    <foreach collection="idList" open="(" close=")" item="id" separator=",">
+      #{id,jdbcType=BIGINT}
+    </foreach>
+  </delete>
+
+  <!-- 清理任务用：按主键升序取最小的一批，只取 id、create_dt、entry_point_snapshot_id，
+       避免读出 parameterized_sql 等大字段；不做时间过滤，过期判定在应用层做 -->
+  <select id="queryOldest" resultMap="PreparedStatementExecutionEntityMap">
+    select `id`, `create_dt`, `entry_point_snapshot_id`
+    from t_prepared_statement_execution_entity
+    order by `id`
+    limit #{limit}
+  </select>
+
   <select id="queryByEntity" resultMap="PreparedStatementExecutionEntityMap">
     select
     <include refid="allColumn"/>

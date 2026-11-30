@@ -76,6 +76,15 @@
     </trim>
   </delete>
 
+  <!-- 清理任务用：物理删除，不过滤 delete_flag -->
+  <delete id="physicalDeleteByExecutionIdList">
+    delete from t_statement_sql_entity
+    where statement_execution_id in
+    <foreach collection="executionIdList" open="(" close=")" item="executionId" separator=",">
+      #{executionId,jdbcType=BIGINT}
+    </foreach>
+  </delete>
+
   <select id="queryByEntity" resultMap="StatementSqlEntityMap">
     select
     <include refid="allColumn"/>

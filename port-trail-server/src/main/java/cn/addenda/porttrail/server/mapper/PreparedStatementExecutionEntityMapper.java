@@ -52,4 +52,18 @@ public interface PreparedStatementExecutionEntityMapper {
    */
   Long countByEntity(PreparedStatementExecutionEntity preparedStatementExecutionEntity);
 
+  /**
+   * 按 ID 升序查询最小的一批执行记录，只返回 {@code id}、{@code create_dt}、
+   * {@code entry_point_snapshot_id}（给清理任务用，避免把 TEXT 列读出来）
+   * <p>
+   * 不做时间过滤、走主键索引，过期判定交给调用方；不按 {@code delete_flag} 过滤，
+   * 因为清理是物理删除，逻辑删除的行同样要回收
+   */
+  List<PreparedStatementExecutionEntity> queryOldest(@Param("limit") int limit);
+
+  /**
+   * 按ID集合物理删除数据
+   */
+  int physicalDeleteByIdList(@Param("idList") List<Long> idList);
+
 }

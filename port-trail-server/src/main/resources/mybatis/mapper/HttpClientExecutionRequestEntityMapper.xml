@@ -187,6 +187,24 @@
     </trim>
   </delete>
 
+  <!-- 清理任务用：按主键升序取最小的一批，只取 id、create_dt、entry_point_snapshot_id；
+       不做时间过滤，过期判定在应用层做 -->
+  <select id="queryOldest" resultMap="HttpClientExecutionRequestEntityMap">
+    select `id`, `create_dt`, `entry_point_snapshot_id`
+    from t_http_client_execution_request_entity
+    order by `id`
+    limit #{limit}
+  </select>
+
+  <!-- 清理任务用：物理删除，不过滤 delete_flag -->
+  <delete id="physicalDeleteByIdList">
+    delete from t_http_client_execution_request_entity
+    where id in
+    <foreach collection="idList" open="(" close=")" item="id" separator=",">
+      #{id,jdbcType=BIGINT}
+    </foreach>
+  </delete>
+
   <select id="queryByEntity" resultMap="HttpClientExecutionRequestEntityMap">
     select
     <include refid="allColumn"/>
