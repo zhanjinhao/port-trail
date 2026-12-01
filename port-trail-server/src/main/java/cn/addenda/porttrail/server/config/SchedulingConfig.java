@@ -25,9 +25,9 @@ public class SchedulingConfig {
 
   @Bean
   public ThreadPoolTaskScheduler taskScheduler(
-          @Value("${port-trail.task.scheduler.pool-size:4}") int poolSize,
-          @Value("${port-trail.task.scheduler.thread-name-prefix:port-trail-task-}") String threadNamePrefix,
-          @Value("${port-trail.task.scheduler.await-termination-seconds:60}") int awaitTerminationSeconds) {
+          @Value("${port-trail.task.scheduler.pool-size}") int poolSize,
+          @Value("${port-trail.task.scheduler.thread-name-prefix}") String threadNamePrefix,
+          @Value("${port-trail.task.scheduler.await-termination-seconds}") int awaitTerminationSeconds) {
     ThreadPoolTaskScheduler taskScheduler = new ThreadPoolTaskScheduler();
     taskScheduler.setPoolSize(poolSize);
     taskScheduler.setThreadNamePrefix(threadNamePrefix);

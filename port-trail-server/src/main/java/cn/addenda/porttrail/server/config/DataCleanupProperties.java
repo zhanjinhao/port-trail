@@ -22,17 +22,17 @@ public class DataCleanupProperties {
   /**
    * 保留时长，单位小时，默认 24；小于等于 0 表示关闭所有清理。
    */
-  private long retentionHours = 24;
+  private long retentionHours;
 
   /**
    * 每批处理的条数，默认 1000。每批一个独立事务，避免长事务和一次性大范围加锁。
    */
-  private int batchSize = 1000;
+  private int batchSize;
 
   /**
    * 单个类型单次最多处理多少批，默认 100（约 10 万条）。超出的部分留给下一次调度。
    */
-  private int maxBatches = 100;
+  private int maxBatches;
 
   /**
    * 各清理目标的 cron。key 是 {@code CleanupTarget#name()}；值为 {@code -} 或不配置表示不调度。

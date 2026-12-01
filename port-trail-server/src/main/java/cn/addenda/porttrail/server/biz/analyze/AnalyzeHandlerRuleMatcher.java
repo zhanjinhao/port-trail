@@ -44,7 +44,7 @@ public class AnalyzeHandlerRuleMatcher {
   private final ConcurrentMap<RouteKey, List<AnalyzeHandler<?>>> effectiveHandlersCache =
           new ConcurrentHashMap<>();
 
-  public AnalyzeHandlerRuleMatcher(@Value("${port-trail.analyze.handler-rules:}") String ruleText,
+  public AnalyzeHandlerRuleMatcher(@Value("${port-trail.analyze.handler-rules}") String ruleText,
                                    List<AnalyzeHandler<?>> analyzeHandlerList) {
     this.rules = AnalyzeHandlerRule.parse(ruleText);
     this.allHandlers = Collections.unmodifiableList(new ArrayList<>(analyzeHandlerList));

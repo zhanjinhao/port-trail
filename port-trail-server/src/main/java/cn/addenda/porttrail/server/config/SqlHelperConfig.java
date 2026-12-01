@@ -22,8 +22,8 @@ public class SqlHelperConfig {
    */
   @Bean
   public SqlHelper sqlHelper(
-          @Value("${port-trail.analyze.sql-parse.threads:8}") int threads,
-          @Value("${port-trail.analyze.sql-parse.queue-capacity:8}") int queueCapacity) {
+          @Value("${port-trail.analyze.sql-parse.threads}") int threads,
+          @Value("${port-trail.analyze.sql-parse.queue-capacity}") int queueCapacity) {
     ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
             threads,
             threads,
