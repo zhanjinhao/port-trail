@@ -63,5 +63,11 @@ public interface RedisExecutionEntityMapper {
    */
   int physicalDeleteByIdList(@Param("idList") List<Long> idList);
 
+  /**
+   * 按签名哈希取最老的一批（按 count 清理用），只返回 id、entry_point_snapshot_id
+   */
+  List<RedisExecutionEntity> queryOldestBySignature(@Param("signatureHash") String signatureHash,
+                                                    @Param("limit") int limit);
+
 }
 

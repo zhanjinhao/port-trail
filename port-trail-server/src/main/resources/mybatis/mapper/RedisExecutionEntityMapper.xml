@@ -7,7 +7,7 @@
 
   <sql id="allColumn">
     `id`
-    , `system_code`, `service_name`, `image_name`, `env`, `instance_id`, `result_type`, `command_name`, `command_arg_string`, `peer`, `result`, `result_text`, `error`, `start_time`, `end_time`, `cost`, `entry_point_snapshot_id`
+    , `system_code`, `service_name`, `image_name`, `env`, `instance_id`, `result_type`, `command_name`, `command_arg_string`, `signature_hash`, `peer`, `result`, `result_text`, `error`, `start_time`, `end_time`, `cost`, `entry_point_snapshot_id`
   </sql>
 
   <sql id="setCondition">
@@ -34,6 +34,9 @@
     </if>
     <if test="commandArgString != null">
       `command_arg_string` = #{commandArgString,jdbcType=VARCHAR},
+    </if>
+    <if test="signatureHash != null">
+      `signature_hash` = #{signatureHash,jdbcType=VARCHAR},
     </if>
     <if test="peer != null">
       `peer` = #{peer,jdbcType=VARCHAR},
@@ -88,6 +91,9 @@
     </if>
     <if test="commandArgString != null">
       and `command_arg_string` = #{commandArgString,jdbcType=VARCHAR}
+    </if>
+    <if test="signatureHash != null">
+      and `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
     </if>
     <if test="peer != null">
       and `peer` = #{peer,jdbcType=VARCHAR}
@@ -151,8 +157,17 @@
   <!-- 清理任务用：按主键升序取最小的一批，只取 id、create_dt、entry_point_snapshot_id；
        不做时间过滤，过期判定在应用层做 -->
   <select id="queryOldest" resultMap="RedisExecutionEntityMap">
-    select `id`, `create_dt`, `entry_point_snapshot_id`
+    select `id`, `create_dt`, `signature_hash`, `entry_point_snapshot_id`
     from t_redis_execution_entity
+    order by `id`
+    limit #{limit}
+  </select>
+
+  <!-- 按 count 清理用：同一签名下最老的一批 -->
+  <select id="queryOldestBySignature" resultMap="RedisExecutionEntityMap">
+    select `id`, `entry_point_snapshot_id`
+    from t_redis_execution_entity
+    where `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
     order by `id`
     limit #{limit}
   </select>

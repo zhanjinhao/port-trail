@@ -36,6 +36,10 @@ public class ServletExecutionRequestEntity extends SimpleBaseModel implements Se
   private String method;
   private String uri;
   private String queryString;
+  /**
+   * 重复数据的签名哈希：systemCode、serviceName、env、version、scheme、method、uri、queryString 的 SHA-256
+   */
+  private String signatureHash;
   private String contentType;
   private String charsetEncoding;
   @JsonDeserialize(using = LocalDateTimeTsDeSerializer.class)

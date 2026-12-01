@@ -59,6 +59,10 @@ public class RedisExecutionEntity extends SimpleBaseModel implements Serializabl
    */
   private String commandArgString;
   /**
+   * 重复数据的签名哈希：systemCode、serviceName、env、commandName、commandArgString 的 SHA-256
+   */
+  private String signatureHash;
+  /**
    * Redis节点
    */
   private String peer;

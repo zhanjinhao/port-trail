@@ -8,9 +8,8 @@
   <sql id="allColumn">
     `id`
     , `system_code`, `service_name`, `image_name`, `env`, `instance_id`, `execution_id`,
-    `client_name`, `version`, `scheme`, `method`, `uri`, `query_string`, `content_type`, `charset_encoding`, `date_time`, `content_length`, `locale`,
-    `headers`, `body`, `body_text`, `entry_point_snapshot_id`
-    `curl`
+    `client_name`, `version`, `scheme`, `method`, `uri`, `query_string`, `signature_hash`, `content_type`, `charset_encoding`, `date_time`, `content_length`, `locale`,
+    `headers`, `body`, `body_text`, `entry_point_snapshot_id`, `curl`
   </sql>
 
   <sql id="setCondition">
@@ -49,6 +48,9 @@
     </if>
     <if test="queryString != null">
       `query_string` = #{queryString,jdbcType=VARCHAR},
+    </if>
+    <if test="signatureHash != null">
+      `signature_hash` = #{signatureHash,jdbcType=VARCHAR},
     </if>
     <if test="contentType != null">
       `content_type` = #{contentType,jdbcType=VARCHAR},
@@ -122,6 +124,9 @@
     <if test="queryString != null">
       and `query_string` = #{queryString,jdbcType=VARCHAR}
     </if>
+    <if test="signatureHash != null">
+      and `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
+    </if>
     <if test="contentType != null">
       and `content_type` = #{contentType,jdbcType=VARCHAR}
     </if>
@@ -190,8 +195,17 @@
   <!-- 清理任务用：按主键升序取最小的一批，只取 id、create_dt、entry_point_snapshot_id；
        不做时间过滤，过期判定在应用层做 -->
   <select id="queryOldest" resultMap="HttpClientExecutionRequestEntityMap">
-    select `id`, `create_dt`, `entry_point_snapshot_id`
+    select `id`, `create_dt`, `signature_hash`, `entry_point_snapshot_id`
     from t_http_client_execution_request_entity
+    order by `id`
+    limit #{limit}
+  </select>
+
+  <!-- 按 count 清理用：同一签名下最老的一批，只取删除需要的列 -->
+  <select id="queryOldestBySignature" resultMap="HttpClientExecutionRequestEntityMap">
+    select `id`, `execution_id`, `entry_point_snapshot_id`
+    from t_http_client_execution_request_entity
+    where `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
     order by `id`
     limit #{limit}
   </select>

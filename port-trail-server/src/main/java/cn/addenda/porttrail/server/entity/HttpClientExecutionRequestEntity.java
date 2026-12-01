@@ -35,6 +35,10 @@ public class HttpClientExecutionRequestEntity extends SimpleBaseModel implements
   private String method;
   private String uri;
   private String queryString;
+  /**
+   * 重复数据的签名哈希：systemCode、serviceName、env、clientName、version、scheme、method、uri、queryString
+   */
+  private String signatureHash;
   private String contentType;
   private String charsetEncoding;
   @JsonDeserialize(using = LocalDateTimeTsDeSerializer.class)

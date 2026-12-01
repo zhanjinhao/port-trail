@@ -23,4 +23,11 @@ public interface HttpClientExecutionResponseEntityMapper {
    * 按ID集合物理删除数据
    */
   int physicalDeleteByIdList(@Param("idList") List<Long> idList);
+
+  /**
+   * 按执行ID集合查询响应（按 count 清理请求时用），只返回 id、entry_point_snapshot_id。
+   * <p>
+   * 删除按 id 走主键，比按 execution_id 走二级索引少一次回表。
+   */
+  List<HttpClientExecutionResponseEntity> queryByExecutionIdList(@Param("executionIdList") List<String> executionIdList);
 }

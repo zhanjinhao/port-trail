@@ -174,6 +174,16 @@
     </foreach>
   </delete>
 
+  <!-- 按 count 清理请求时同步查响应，只取 id 和快照 ID；删除顺序由应用层排序保证，这里不排序 -->
+  <select id="queryByExecutionIdList" resultMap="HttpClientExecutionResponseEntityMap">
+    select `id`, `entry_point_snapshot_id`
+    from t_http_client_execution_response_entity
+    where `execution_id` in
+    <foreach collection="executionIdList" open="(" close=")" item="executionId" separator=",">
+      #{executionId,jdbcType=VARCHAR}
+    </foreach>
+  </select>
+
   <select id="queryByEntity" resultMap="HttpClientExecutionResponseEntityMap">
     select
     <include refid="allColumn"/>
