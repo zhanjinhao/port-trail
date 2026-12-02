@@ -85,7 +85,9 @@ class AnalyzeDedupResultEntityMapperTest {
     Assertions.assertEquals("SELECT_ALL,COST_TOO_HIGH", queried.getHitRules());
     Assertions.assertEquals("http-nio-8080-exec-1", queried.getThreadName());
 
-    Assertions.assertNotNull(analyzeDedupResultEntityMapper.deleteById(param.getId()));
+    transactionHelper.doTransaction(() -> {
+      Assertions.assertNotNull(analyzeDedupResultEntityMapper.deleteById(param.getId()));
+    });
     Assertions.assertNull(analyzeDedupResultEntityMapper.queryById(param.getId()));
     Assertions.assertNull(analyzeDedupResultEntityMapper.queryHitRulesByDedupKey(param.getDedupKey()));
   }

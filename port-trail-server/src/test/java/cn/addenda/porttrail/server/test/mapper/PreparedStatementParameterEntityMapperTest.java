@@ -32,7 +32,9 @@ class PreparedStatementParameterEntityMapperTest {
 
 
     Assertions.assertNotNull(preparedStatementParameterEntityMapper.queryById(param.getId()));
-    Assertions.assertNotNull(preparedStatementParameterEntityMapper.deleteById(param.getId()));
+    transactionHelper.doTransaction(() -> {
+      Assertions.assertNotNull(preparedStatementParameterEntityMapper.deleteById(param.getId()));
+    });
     Assertions.assertNull(preparedStatementParameterEntityMapper.queryById(param.getId()));
   }
 

@@ -31,7 +31,9 @@ class EntryPointEntityMapperTest {
 
 
     Assertions.assertNotNull(entryPointEntityMapper.queryById(param.getId()));
-    Assertions.assertNotNull(entryPointEntityMapper.deleteById(param.getId()));
+    transactionHelper.doTransaction(() -> {
+      Assertions.assertNotNull(entryPointEntityMapper.deleteById(param.getId()));
+    });
     Assertions.assertNull(entryPointEntityMapper.queryById(param.getId()));
   }
 

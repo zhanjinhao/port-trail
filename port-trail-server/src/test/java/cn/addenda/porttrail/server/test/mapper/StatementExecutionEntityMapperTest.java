@@ -43,7 +43,9 @@ class StatementExecutionEntityMapperTest {
 
 
     Assertions.assertNotNull(statementExecutionEntityMapper.queryById(param.getId()));
-    Assertions.assertNotNull(statementExecutionEntityMapper.deleteById(param.getId()));
+    transactionHelper.doTransaction(() -> {
+      Assertions.assertNotNull(statementExecutionEntityMapper.deleteById(param.getId()));
+    });
     Assertions.assertNull(statementExecutionEntityMapper.queryById(param.getId()));
   }
 

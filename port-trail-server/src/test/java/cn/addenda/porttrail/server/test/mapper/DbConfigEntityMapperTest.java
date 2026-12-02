@@ -42,7 +42,9 @@ class DbConfigEntityMapperTest {
 
 
     Assertions.assertNotNull(dbConfigEntityMapper.queryById(param.getId()));
-    Assertions.assertNotNull(dbConfigEntityMapper.deleteById(param.getId()));
+    transactionHelper.doTransaction(() -> {
+      Assertions.assertNotNull(dbConfigEntityMapper.deleteById(param.getId()));
+    });
     Assertions.assertNull(dbConfigEntityMapper.queryById(param.getId()));
   }
 
