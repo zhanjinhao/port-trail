@@ -7,6 +7,7 @@ import io.lettuce.core.RedisURI;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import io.lettuce.core.cluster.RedisClusterClient;
+import io.lettuce.core.cluster.api.StatefulRedisClusterConnection;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -66,6 +67,17 @@ public class RedisConfig {
    * value 的 wire 格式用 {@code codecWithStringAsIdentity()}：String 原样存 UTF-8（CacheHelper
    * 的 NULL 哨兵也是裸串），业务对象仍由 {@link JacksonStringCacheValueSerializer} 转成 JSON。
    */
+  /**
+   * 原生连接：CacheHelper 只封装了 get/set/delete，签名计数需要 HINCRBY/HGETALL 这类 hash 命令。
+   * <p>
+   * Lettuce 的同步命令是线程安全的，全局复用一个连接即可；由 Spring 关闭。
+   */
+  @Bean(destroyMethod = "close")
+  public StatefulRedisClusterConnection<String, String> redisClusterConnection(
+          RedisClusterClient redisClusterClient) {
+    return redisClusterClient.connect();
+  }
+
   @Bean
   public CacheHelper<String> cacheHelper(RedisClusterClient redisClusterClient) {
     return CacheHelper.<String>builder()

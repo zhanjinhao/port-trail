@@ -45,6 +45,26 @@ port-trail:
     # 灰度：sit 只跑 AnalyzeDedupHandler（statement 链路因 dedup 只支持 prepared 而不再分析）；
     handler-rules: "*|*|sit|AnalyzeDedupHandler;*|*|*|AnalyzeExplainHandler,AnalyzeTableNameHandler,AnalyzeSelectAllHandler"
   task:
+    # 重复数据签名计数：每个签名只保留最近 keep-count 条，超出的按 count 清理
+    signature-count:
+      # 计数写入模式：redis = 先写 Redis，按 redis.flush-interval-ms 批量落库（默认）；
+      #              db    = 每次计数直接对 MySQL 执行原子自增，不做缓冲
+      write-mode: redis
+      # 只对 RedisSignatureCountWriter 生效
+      redis:
+        flush-interval-ms: 5000          # 增量落库间隔；<= 0 不同步
+        flush-lock-ttl-ms: 30000         # flush 分布式锁 TTL
+      batch-size: 500                    # 每批处理的签名数 / 每个签名每批删除的行数
+      max-batches: 100                   # 一轮最多处理多少批
+      servlet-execution:
+        keep-count: 10                   # 每个签名保留的最近条数；<= 0 不按 count 清理
+        cleanup-interval-ms: 300000      # 按 count 清理的间隔；<= 0 不调度
+      redis-execution:
+        keep-count: 10
+        cleanup-interval-ms: 300000
+      http-client-execution:
+        keep-count: 10
+        cleanup-interval-ms: 300000
     # 定时任务线程池：由 SchedulingConfig 创建，DataCleanupScheduler 显式注入使用
     # 注意：不用 @Scheduled，所以 spring.task.scheduling.* 不生效
     scheduler:

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.addenda.porttrail.server.mapper.SignatureCountEntityMapper">
+  <resultMap type="cn.addenda.porttrail.server.entity.SignatureCountEntity"
+             id="SignatureCountEntityMap">
+    <id property="id" column="id" jdbcType="BIGINT"/>
+  </resultMap>
+
+  <!--
+    原子累加：行不存在则插入，存在则 count = GREATEST(count + delta, 0)。
+    审计字段显式写入，参数不是 SimpleBaseModel，基座拦截器不会补。
+    注意 GREATEST 的下界：删除数据可能比插入先落库（或 Redis 丢过增量），不允许计数变负。
+  -->
+  <insert id="upsertDelta">
+    insert into t_signature_count (`source`, `signature_hash`, `count`,
+                                   creator, creator_name, create_dt, modifier, modifier_name, modify_dt, delete_flag)
+    values (#{source,jdbcType=VARCHAR}, #{signatureHash,jdbcType=VARCHAR},
+            GREATEST(#{delta,jdbcType=BIGINT}, 0),
+            'system', 'system', now(3), 'system', 'system', now(3), 'N')
+    on duplicate key update `count`       = GREATEST(`count` + #{delta,jdbcType=BIGINT}, 0),
+                            modifier      = 'system',
+                            modifier_name = 'system',
+                            modify_dt     = now(3)
+  </insert>
+
+  <select id="queryExceeded" resultMap="SignatureCountEntityMap">
+    select `id`, `source`, `signature_hash`, `count`
+    from t_signature_count
+    where `source` = #{source,jdbcType=VARCHAR}
+      and `count` > #{keepCount,jdbcType=BIGINT}
+      and delete_flag = 'N'
+    order by `count` desc
+    limit #{limit}
+  </select>
+
+  <update id="decrement">
+    update t_signature_count
+    set `count`       = GREATEST(`count` - #{delta,jdbcType=BIGINT}, 0),
+        modifier      = 'system',
+        modifier_name = 'system',
+        modify_dt     = now(3)
+    where `source` = #{source,jdbcType=VARCHAR}
+      and `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
+      and delete_flag = 'N'
+  </update>
+
+  <select id="queryBySourceAndSignature" resultMap="SignatureCountEntityMap">
+    select `id`, `source`, `signature_hash`, `count`
+    from t_signature_count
+    where `source` = #{source,jdbcType=VARCHAR}
+      and `signature_hash` = #{signatureHash,jdbcType=VARCHAR}
+      and delete_flag = 'N'
+  </select>
+</mapper>
