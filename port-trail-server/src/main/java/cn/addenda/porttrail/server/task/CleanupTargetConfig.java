@@ -8,6 +8,7 @@ import cn.addenda.porttrail.server.entity.RedisExecutionEntity;
 import cn.addenda.porttrail.server.entity.ServletExecutionRequestEntity;
 import cn.addenda.porttrail.server.entity.ServletExecutionResponseEntity;
 import cn.addenda.porttrail.server.entity.StatementExecutionEntity;
+import cn.addenda.porttrail.server.helper.SignatureCountWriter;
 import cn.addenda.porttrail.server.mapper.EntryPointEntityMapper;
 import cn.addenda.porttrail.server.mapper.EntryPointSnapshotEntityMapper;
 import cn.addenda.porttrail.server.mapper.HttpClientExecutionRequestEntityMapper;
@@ -62,13 +63,11 @@ public class CleanupTargetConfig {
           PlatformTransactionHelper transactionHelper,
           EntryPointSnapshotEntityMapper entryPointSnapshotEntityMapper,
           EntryPointEntityMapper entryPointEntityMapper,
-          HttpClientExecutionRequestEntityMapper mapper) {
-    return new SingleTableSnapshotCleanupTarget<>("http_client_execution_request",
-            mapper::queryOldest, mapper::physicalDeleteByIdList,
-            HttpClientExecutionRequestEntity::getId,
-            HttpClientExecutionRequestEntity::getEntryPointSnapshotId,
-            HttpClientExecutionRequestEntity::getCreateDt,
-            transactionHelper, entryPointSnapshotEntityMapper, entryPointEntityMapper);
+          HttpClientExecutionRequestEntityMapper mapper,
+          SignatureCountWriter signatureCountWriter) {
+    // 删完之后要按签名递减计数，所以用专用实现
+    return new HttpClientExecutionRequestCleanupTarget(transactionHelper,
+            entryPointSnapshotEntityMapper, entryPointEntityMapper, mapper, signatureCountWriter);
   }
 
   @Bean
@@ -90,13 +89,11 @@ public class CleanupTargetConfig {
           PlatformTransactionHelper transactionHelper,
           EntryPointSnapshotEntityMapper entryPointSnapshotEntityMapper,
           EntryPointEntityMapper entryPointEntityMapper,
-          RedisExecutionEntityMapper mapper) {
-    return new SingleTableSnapshotCleanupTarget<>("redis_execution",
-            mapper::queryOldest, mapper::physicalDeleteByIdList,
-            RedisExecutionEntity::getId,
-            RedisExecutionEntity::getEntryPointSnapshotId,
-            RedisExecutionEntity::getCreateDt,
-            transactionHelper, entryPointSnapshotEntityMapper, entryPointEntityMapper);
+          RedisExecutionEntityMapper mapper,
+          SignatureCountWriter signatureCountWriter) {
+    // 删完之后要按签名递减计数，所以用专用实现
+    return new RedisExecutionCleanupTarget(transactionHelper,
+            entryPointSnapshotEntityMapper, entryPointEntityMapper, mapper, signatureCountWriter);
   }
 
   @Bean
@@ -104,13 +101,11 @@ public class CleanupTargetConfig {
           PlatformTransactionHelper transactionHelper,
           EntryPointSnapshotEntityMapper entryPointSnapshotEntityMapper,
           EntryPointEntityMapper entryPointEntityMapper,
-          ServletExecutionRequestEntityMapper mapper) {
-    return new SingleTableSnapshotCleanupTarget<>("servlet_execution_request",
-            mapper::queryOldest, mapper::physicalDeleteByIdList,
-            ServletExecutionRequestEntity::getId,
-            ServletExecutionRequestEntity::getEntryPointSnapshotId,
-            ServletExecutionRequestEntity::getCreateDt,
-            transactionHelper, entryPointSnapshotEntityMapper, entryPointEntityMapper);
+          ServletExecutionRequestEntityMapper mapper,
+          SignatureCountWriter signatureCountWriter) {
+    // 删完之后要按签名递减计数，所以用专用实现而不是通用的单表目标
+    return new ServletExecutionRequestCleanupTarget(transactionHelper,
+            entryPointSnapshotEntityMapper, entryPointEntityMapper, mapper, signatureCountWriter);
   }
 
   @Bean

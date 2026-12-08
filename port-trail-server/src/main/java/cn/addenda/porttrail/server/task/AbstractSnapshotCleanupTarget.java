@@ -5,6 +5,7 @@ import cn.addenda.porttrail.server.mapper.EntryPointEntityMapper;
 import cn.addenda.porttrail.server.mapper.EntryPointSnapshotEntityMapper;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -52,21 +53,35 @@ public abstract class AbstractSnapshotCleanupTarget<R> implements CleanupTarget<
       }
     }
 
+    // 所有删除都按 id 升序，避免并发清理以不同顺序锁同一批行导致死锁
+    Collections.sort(idList);
+    Collections.sort(snapshotIdList);
+
     AtomicInteger deletedCount = new AtomicInteger();
-    transactionHelper.doTransaction(() -> deletedCount.set(physicalDeleteByIdList(idList, snapshotIdList)));
+    transactionHelper.doTransaction(() ->
+            deletedCount.set(physicalDeleteByIdList(recordList, idList, snapshotIdList)));
     return deletedCount.get();
   }
 
   /**
    * 没有外键约束，先删主表再删快照只是让失败时的现场更直观。
    */
-  private int physicalDeleteByIdList(List<Long> idList, List<Long> snapshotIdList) {
+  private int physicalDeleteByIdList(List<R> recordList, List<Long> idList, List<Long> snapshotIdList) {
     int deleted = physicalDeleteMainByIdList(idList);
+    afterPhysicalDeleteMainByIdList(recordList);
     if (!snapshotIdList.isEmpty()) {
       entryPointEntityMapper.physicalDeleteBySnapshotIdList(snapshotIdList);
       entryPointSnapshotEntityMapper.physicalDeleteByIdList(snapshotIdList);
     }
     return deleted;
+  }
+
+  /**
+   * 主表删除后的扩展点，和主表删除在同一个事务里。默认空实现。
+   * <p>
+   * servlet 请求用它按签名递减计数：Redis 不在事务里，事务回滚时最多是计数低估（数据多留），不会被多删。
+   */
+  protected void afterPhysicalDeleteMainByIdList(List<R> recordList) {
   }
 
   protected abstract Long getId(R record);
