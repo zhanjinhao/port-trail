@@ -18,6 +18,9 @@ import cn.addenda.porttrail.server.curd.HttpClientExecutionRequestEntityCurder;
 import cn.addenda.porttrail.server.curd.HttpClientExecutionResponseEntityCurder;
 import cn.addenda.porttrail.server.entity.HttpClientExecutionRequestEntity;
 import cn.addenda.porttrail.server.entity.HttpClientExecutionResponseEntity;
+import cn.addenda.porttrail.server.entity.SignatureCountEntity;
+import cn.addenda.porttrail.server.helper.SignatureCountWriter;
+import cn.addenda.porttrail.server.helper.SignatureHashHelper;
 import cn.addenda.porttrail.server.util.HttpClientCurlUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,14 +42,23 @@ public class HttpClientExecutionBizImpl implements HttpClientExecutionBiz {
   @Autowired
   private EntryPointSnapshotEntityBiz entryPointSnapshotEntityBiz;
 
+  @Autowired
+  private SignatureCountWriter signatureCountWriter;
+
   @Override
   public HttpClientExecutionRequestBo handleHttpClientRequest(HttpClientRequestDto httpClientRequestDto) {
-    return transactionHelperNew.doTransaction(() -> {
+    ServiceRuntimeInfo serviceRuntimeInfo = httpClientRequestDto.getServiceRuntimeInfo();
+    String signatureHash = SignatureHashHelper.httpClientRequestSignature(
+            serviceRuntimeInfo.getSystemCode(), serviceRuntimeInfo.getServiceName(), serviceRuntimeInfo.getEnv(),
+            httpClientRequestDto.getClientName(), httpClientRequestDto.getVersion(),
+            httpClientRequestDto.getScheme(), httpClientRequestDto.getMethod(),
+            httpClientRequestDto.getUri(), httpClientRequestDto.getQueryString());
+
+    HttpClientExecutionRequestBo result = transactionHelperNew.doTransaction(() -> {
       EntryPointSnapshotEntityBo entryPointSnapshotEntityBo = entryPointSnapshotEntityBiz.insert(httpClientRequestDto.getEntryPointSnapshot());
 
-      ServiceRuntimeInfo serviceRuntimeInfo = httpClientRequestDto.getServiceRuntimeInfo();
-
       HttpClientExecutionRequestEntity param = HttpClientExecutionRequestEntity.ofParam();
+      param.setSignatureHash(signatureHash);
       param.setSystemCode(serviceRuntimeInfo.getSystemCode());
       param.setServiceName(serviceRuntimeInfo.getServiceName());
       param.setImageName(serviceRuntimeInfo.getImageName());
@@ -85,6 +97,9 @@ public class HttpClientExecutionBizImpl implements HttpClientExecutionBiz {
       return httpClientExecutionRequestBo;
     });
 
+    // DB 提交成功之后才累加计数；Redis 不可用时最多低估（数据多留，不会被多删）
+    signatureCountWriter.addDelta(SignatureCountEntity.HTTP_CLIENT_EXECUTION, signatureHash, 1);
+    return result;
   }
 
   @Override

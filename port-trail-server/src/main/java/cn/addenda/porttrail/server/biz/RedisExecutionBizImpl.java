@@ -10,6 +10,9 @@ import cn.addenda.porttrail.server.bo.EntryPointSnapshotEntityBo;
 import cn.addenda.porttrail.server.bo.redis.RedisExecutionEntityBo;
 import cn.addenda.porttrail.server.curd.RedisExecutionEntityCurder;
 import cn.addenda.porttrail.server.entity.RedisExecutionEntity;
+import cn.addenda.porttrail.server.entity.SignatureCountEntity;
+import cn.addenda.porttrail.server.helper.SignatureCountWriter;
+import cn.addenda.porttrail.server.helper.SignatureHashHelper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -29,14 +32,21 @@ public class RedisExecutionBizImpl implements RedisExecutionBiz {
   @Autowired
   private EntryPointSnapshotEntityBiz entryPointSnapshotEntityBiz;
 
+  @Autowired
+  private SignatureCountWriter signatureCountWriter;
+
   @Override
   public RedisExecutionEntityBo handleRedisExecution(RedisDto redisDto) {
-    return transactionHelperNew.doTransaction(() -> {
+    ServiceRuntimeInfo serviceRuntimeInfo = redisDto.getServiceRuntimeInfo();
+    String signatureHash = SignatureHashHelper.redisExecutionSignature(
+            serviceRuntimeInfo.getSystemCode(), serviceRuntimeInfo.getServiceName(), serviceRuntimeInfo.getEnv(),
+            redisDto.getCommandName(), redisDto.getCommandArgString());
+
+    RedisExecutionEntityBo result = transactionHelperNew.doTransaction(() -> {
       EntryPointSnapshotEntityBo entryPointSnapshotEntityBo = entryPointSnapshotEntityBiz.insert(redisDto.getEntryPointSnapshot());
 
-      ServiceRuntimeInfo serviceRuntimeInfo = redisDto.getServiceRuntimeInfo();
-
       RedisExecutionEntity param = RedisExecutionEntity.ofParam();
+      param.setSignatureHash(signatureHash);
       param.setSystemCode(serviceRuntimeInfo.getSystemCode());
       param.setServiceName(serviceRuntimeInfo.getServiceName());
       param.setImageName(serviceRuntimeInfo.getImageName());
@@ -61,6 +71,10 @@ public class RedisExecutionBizImpl implements RedisExecutionBiz {
 
       return redisExecutionEntityBo;
     });
+
+    // DB 提交成功之后才累加计数；Redis 不可用时最多低估（数据多留，不会被多删）
+    signatureCountWriter.addDelta(SignatureCountEntity.REDIS_EXECUTION, signatureHash, 1);
+    return result;
   }
 
 }
