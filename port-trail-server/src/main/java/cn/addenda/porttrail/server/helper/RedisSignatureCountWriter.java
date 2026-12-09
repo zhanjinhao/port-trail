@@ -3,6 +3,7 @@ package cn.addenda.porttrail.server.helper;
 import cn.addenda.component.cache.helper.CacheHelper;
 import cn.addenda.component.transaction.PlatformTransactionHelper;
 import cn.addenda.porttrail.server.mapper.SignatureCountEntityMapper;
+import io.lettuce.core.ScriptOutputType;
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection;
 import io.lettuce.core.cluster.api.sync.RedisAdvancedClusterCommands;
 import lombok.extern.slf4j.Slf4j;
@@ -24,9 +25,13 @@ import java.util.concurrent.TimeUnit;
  * <ul>
  *   <li>写入方：DB 行提交成功之后才 {@code +1}；删除数据时按实际删除行数 {@code -n}。Redis 不可用时只记日志，
  *       结果是<b>低估</b>，数据会多留，但不会被多删；</li>
- *   <li>同步方：先 {@code HINCRBY -delta} 把增量「取走」，再更新 MySQL；MySQL 失败就把 delta 回补。
+ *   <li>同步方：先用 Lua 原子地 {@code HINCRBY -delta} 把增量「取走」，再更新 MySQL；MySQL 失败就把 delta 回补。
  *       进程在两步之间崩溃时会丢一个 delta → 低估，下次清理少删几条，等待下一轮或按 expireAt 清理兜底。</li>
  * </ul>
+ *
+ * <p><b>内存</b>：field 的增量被取空（值为 0）时，Lua 脚本会在同一个原子操作里把它从 hash 删掉。
+ * 因此 hash 的大小只与「一个 flush 周期内发生变化的签名数」有关，不会随着历史签名数无限增长。
+ * 升级前已经存在的 0 值 field 属于历史数据，本类不额外处理（避免无用的 Redis IO）。
  *
  * <p><b>并发</b>：多实例同时 flush 会重复取同一个 delta，所以用 {@code setnx} 锁串行化；
  * 锁 TTL 兜底实例崩溃。锁只保护 flush，不阻塞业务线程的 {@code HINCRBY}（原子操作，可并发）。
@@ -41,6 +46,20 @@ public class RedisSignatureCountWriter implements SignatureCountWriter, SmartIni
   private static final String FLUSH_LOCK_KEY = "port-trail:signature-count:flush-lock";
 
   private static final String FIELD_SEPARATOR = "|";
+
+  /**
+   * 原子地取走一个增量；如果取走后值为 0，就把 field 从 hash 里删掉，避免 PENDING_KEY 无限增长。
+   * <p>
+   * 必须用 Lua：先 {@code HINCRBY} 再判断/删除之间如果被其它线程插入一个 {@code addDelta}，
+   * 普通命令会把这个新增量误删；脚本执行期间 Redis 不会穿插其它命令。
+   * <p>
+   * ARGV[2] 传的是「取走量」的十进制字符串（正数的相反数），不在 Lua 里做算术，
+   * 避免 Lua number 转字符串（如 {@code -0.0}）被 HINCRBY 拒绝。
+   */
+  private static final String TAKE_AND_DELETE_IF_ZERO_SCRIPT =
+          "local v = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2]) "
+                  + "if v == 0 then redis.call('HDEL', KEYS[1], ARGV[1]) end "
+                  + "return v";
 
   private final ThreadPoolTaskScheduler taskScheduler;
 
@@ -167,6 +186,7 @@ public class RedisSignatureCountWriter implements SignatureCountWriter, SmartIni
       return;
     }
     if (delta == 0) {
+      // 历史遗留的 0 值 field 不处理，由运维清理；新数据的 field 在取空时已经被脚本删掉
       return;
     }
     int separatorIndex = field.indexOf(FIELD_SEPARATOR);
@@ -178,8 +198,9 @@ public class RedisSignatureCountWriter implements SignatureCountWriter, SmartIni
     String signatureHash = field.substring(separatorIndex + 1);
 
     try {
-      // 先取走再落库：落库失败或进程崩溃最多低估，不会重复累加
-      commands.hincrby(PENDING_KEY, field, -delta);
+      // 先取走再落库：落库失败或进程崩溃最多低估，不会重复累加。
+      // 取走后为 0 的 field 会被脚本直接删掉。
+      takePending(field, delta);
       // flush 在调度线程上执行，没有外层事务，由 Spring 显式开启并提交
       transactionHelper.doTransaction(() ->
               signatureCountEntityMapper.upsertDelta(source, signatureHash, delta));
@@ -191,6 +212,11 @@ public class RedisSignatureCountWriter implements SignatureCountWriter, SmartIni
       }
       log.error("flush signature count failed, field: [{}], delta: [{}].", field, delta, t);
     }
+  }
+
+  private void takePending(String field, long delta) {
+    commands.eval(TAKE_AND_DELETE_IF_ZERO_SCRIPT, ScriptOutputType.INTEGER,
+            new String[]{PENDING_KEY}, field, Long.toString(-delta));
   }
 
   static String field(String source, String signatureHash) {
